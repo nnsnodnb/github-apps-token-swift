@@ -8,70 +8,66 @@ on:
 
 jobs:
   recompute:
-    if: ${{ github.event.pull_request.user.login == 'renovate[bot]' }}
+    if: ${{ github.actor == 'renovate[bot]' && github.event.pull_request.user.login == 'renovate[bot]' }}
     runs-on: xcode-27
 
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.0.app/Contents/Developer
-      PACKAGE_RESOLVED: Package.resolved
 
     permissions:
-      contents: write
+      contents: read
       pull-requests: read
 
     steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ secrets.AOI_CHAN_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.AOI_CHAN_BOT_PRIVATE_KEY }}
+          permission-contents: write
+
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
-
-      - name: Check commit author
-        id: commit
-        run: |
-          AUTHOR_EMAIL=$(git log -n 1 --format='%ae')
-          echo "Author: $AUTHOR_EMAIL"
-
-          if [[ "$AUTHOR_EMAIL" == "41898282+github-actions[bot]@users.noreply.github.com" ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Get SwiftPM originHash
         id: get-swiftpm-origin-hash
-        if: ${{ steps.commit.outputs.skip != 'true' }}
         run: |
           ORIGIN_HASH="$(jq -c -r '.originHash' "${PACKAGE_RESOLVED}")"
           echo "ORIGIN_HASH=${ORIGIN_HASH}" >> "${GITHUB_OUTPUT}"
 
       - name: Cache Swift Packages
         uses: actions/cache@v6.1.0
-        id: cache-swiftpm
-        if: ${{ steps.commit.outputs.skip != 'true' }}
         timeout-minutes: 20
         with:
           path: .swiftpm
           key: ${{ runner.os }}-swiftpm-${{ steps.get-swiftpm-origin-hash.outputs.ORIGIN_HASH }}
 
       - name: Restore Package.resolved to its base
-        if: ${{ steps.commit.outputs.skip != 'true' }}
         run: |
           git fetch --no-tags origin "${GITHUB_BASE_REF}"
           git checkout "FETCH_HEAD" -- "${PACKAGE_RESOLVED}"
 
       - name: Recompute Package.resolved
-        if: ${{ steps.commit.outputs.skip != 'true' }}
         run: swift package resolve
 
       - name: Git commit & push if needed
-        if: ${{ steps.commit.outputs.skip != 'true' }}
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           if [ -z "$(git status --porcelain "${PACKAGE_RESOLVED}")" ]; then
             echo "no change in ${PACKAGE_RESOLVED}; skipping commit/push"
             exit 0
           fi
+
+          BOT_USER_ID="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${BOT_USER_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
+
           git add "${PACKAGE_RESOLVED}"
-          git config user.name "GitHub Actions"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore: recompute Package.resolved originHash"
           git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
