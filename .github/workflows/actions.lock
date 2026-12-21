@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/actionlint.yml':
         - 'actions/checkout@v7.0.1'
-        - 'reviewdog/action-actionlint@v1.85.1'
+        - 'reviewdog/action-actionlint@v1.85.3'
     '.github/workflows/recompute-package-resolved.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -43,9 +43,9 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'reviewdog/action-actionlint@v1.85.1':
-        ref: 'v1.85.1'
-        commit: 'sha1-63472f129a96809089d4399247e62e489ab2d3ec'
+    'reviewdog/action-actionlint@v1.85.3':
+        ref: 'v1.85.3'
+        commit: 'sha1-d45c560fb3782db3d1dfa463ee1922f9ece3efa5'
         owner_id: 48765237
         repo_id: 385059686
     'softprops/action-gh-release@v3.0.6':
